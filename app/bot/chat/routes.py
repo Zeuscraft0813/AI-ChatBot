@@ -1,13 +1,14 @@
-from fastapi import APIRouter, Request, Depends
-from app.bot.dialogue_manager.models import ChatModel
+from fastapi import APIRouter, Depends
+from app.bot.dialogue_manager.models import UserMessage
 from app.dependencies import get_dialogue_manager
+from app.bot.dialogue_manager.dialogue_manager import DialogueManager
 
 router = APIRouter(prefix="/v1", tags=["bots"])
 
 
 @router.post("/chat")
 async def chat(
-    request: Request, body: dict, dialogue_manager=Depends(get_dialogue_manager)
+    body: dict, dialogue_manager: DialogueManager = Depends(get_dialogue_manager)
 ):
     """
     Endpoint to converse with the chatbot.
@@ -16,7 +17,8 @@ async def chat(
     :return: JSON response with the chatbot's reply and context.
     """
 
-    # Access the dialogue manager from the fast api application state.
-    chat_request = ChatModel.from_json(body)
-    chat_response = await dialogue_manager.process(chat_request)
-    return chat_response.to_json()
+    user_message = UserMessage(
+        thread_id=body["thread_id"], text=body["text"], context=body["context"]
+    )
+    new_state = await dialogue_manager.process(user_message)
+    return new_state.bot_message
